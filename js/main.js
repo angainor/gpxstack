@@ -1167,7 +1167,7 @@ function syncCompareButton() {
     );
   }
   if (els.clearCompare) {
-    els.clearCompare.hidden = selected.length === 0;
+    els.clearCompare.disabled = selected.length === 0;
   }
   const showStroke = mode === 'swims';
   if (els.compareStrokeWrap) els.compareStrokeWrap.hidden = !showStroke;

@@ -2895,7 +2895,7 @@ body.is-activity-editor-open {
           <div id="compare-bar" class="swim-pair-bar compare-bar">
             <div class="compare-actions">
               <span id="compare-selection" class="muted small">Select 1–4 activities</span>
-              <button id="clear-compare" class="btn btn-ghost btn-sm" type="button" hidden>
+              <button id="clear-compare" class="btn btn-sm" type="button" disabled>
                 Clear selection
               </button>
               <button id="compare-selected" class="btn btn-sm" type="button" disabled>
@@ -18497,7 +18497,7 @@ function syncCompareButton() {
     );
   }
   if (els.clearCompare) {
-    els.clearCompare.hidden = selected.length === 0;
+    els.clearCompare.disabled = selected.length === 0;
   }
   const showStroke = mode === 'swims';
   if (els.compareStrokeWrap) els.compareStrokeWrap.hidden = !showStroke;

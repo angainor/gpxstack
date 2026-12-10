@@ -2,6 +2,7 @@
 
 import { normalizeActivity } from './model.js';
 import { DEMO_ROUTES } from './demo-route.js';
+import { DEMO_INTERVAL_ROUTE, DEMO_INTERVAL_LAPS } from './demo-interval.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -38,6 +39,7 @@ function prepareRoute(route) {
 }
 
 const ROUTES = DEMO_ROUTES.map(prepareRoute);
+const INTERVAL_ROUTE = prepareRoute(DEMO_INTERVAL_ROUTE);
 
 function routePointAt(route, distance) {
   const target = Math.max(0, Math.min(distance, route.length));
@@ -214,12 +216,75 @@ function buildActivity(route, spec, index) {
   });
 }
 
+function buildIntervalActivity() {
+  const start = Date.parse('2026-08-27T12:39:15Z');
+  const samples = [];
+  let distance = 0;
+  let elapsed = 0;
+  let hr = (DEMO_INTERVAL_LAPS[0]?.avgHr ?? 140) - 12;
+
+  for (const lap of DEMO_INTERVAL_LAPS) {
+    const lapDistance = lap.distance;
+    const lapTimer = lap.timer;
+    const speed = lapDistance / lapTimer;
+    const lapStartDistance = distance;
+    const lapStartElapsed = elapsed;
+    const steps = Math.max(1, Math.ceil(lapTimer / SAMPLE_SECONDS));
+
+    for (let step = 0; step < steps; step += 1) {
+      const progress = Math.min(1, (step * SAMPLE_SECONDS) / lapTimer);
+      const sampleDistance = lapStartDistance + lapDistance * progress;
+      const point = routePointAt(INTERVAL_ROUTE, sampleDistance);
+      const targetHr = lap.avgHr ?? hr;
+      hr += (targetHr - hr) * 0.12;
+      samples.push({
+        t: start + (lapStartElapsed + step * SAMPLE_SECONDS) * 1000,
+        lat: point.lat,
+        lon: point.lon,
+        alt: point.ele,
+        hr: Math.round(hr),
+        cad: Math.max(0, Math.round(
+          (lap.avgCadence ?? 90) + Math.sin(progress * Math.PI) * 2,
+        )),
+        speed,
+        dist: sampleDistance,
+        temp: 12,
+      });
+    }
+
+    distance = lapStartDistance + lapDistance;
+    elapsed = lapStartElapsed + lapTimer;
+  }
+
+  return normalizeActivity({
+    samples,
+    sessions: [{
+      startTime: start,
+      sport: 1,
+      distance,
+      elapsed,
+      calories: 977,
+    }],
+    laps: DEMO_INTERVAL_LAPS,
+    sport: 1,
+    name: 'Threshold 8x1 km',
+    warnings: [],
+  }, {
+    sourceName: 'interval-8x1.fit',
+    sourceKey: 'demo-interval-8x1',
+    name: 'Threshold 8x1 km',
+  });
+}
+
 export function makeDemoActivities({ routeKey } = {}) {
+  if (routeKey === DEMO_INTERVAL_ROUTE.key) return [buildIntervalActivity()];
   const routes = routeKey
     ? ROUTES.filter((item) => item.key === routeKey)
     : ROUTES;
   if (!routes.length) throw new Error(`Unknown demo route: ${routeKey}`);
-  return routes.flatMap((route) => specsFor(route).map(
+  const activities = routes.flatMap((route) => specsFor(route).map(
     (spec, index) => buildActivity(route, spec, index),
   ));
+  if (routeKey) return activities;
+  return [...activities, buildIntervalActivity()];
 }

@@ -2905,7 +2905,7 @@ async function handleFiles(fileList) {
   if (errors.length) console.warn('Import issues:', errors);
 }
 
-function loadDemo() {
+async function loadDemo() {
   if (state.busy) {
     toast('Wait for the current import to finish', 'warn');
     return;
@@ -2919,12 +2919,49 @@ function loadDemo() {
       toast('Demo activities are already loaded', 'info');
       return;
     }
+    const [savedProfile, { settings }] = await Promise.all([
+      loadAthleteProfile().catch(() => null),
+      loadSettings(),
+    ]);
+    const hasMaxHr = Number.isFinite(maxHrAt(savedProfile, demos[0].date));
+    const demoProfile = {
+      ...savedProfile,
+      weightKg: Number.isFinite(savedProfile?.weightKg) && savedProfile.weightKg > 0
+        ? savedProfile.weightKg
+        : 75,
+      restingHr: Number.isFinite(savedProfile?.restingHr) && savedProfile.restingHr > 0
+        ? savedProfile.restingHr
+        : 52,
+      maxHrHistory: hasMaxHr
+        ? savedProfile.maxHrHistory
+        : [{ date: '1970-01-01', maxHr: 180 }],
+    };
+    const usedDemoDefaults = !Number.isFinite(savedProfile?.weightKg)
+      || savedProfile.weightKg <= 0
+      || !Number.isFinite(savedProfile?.restingHr)
+      || savedProfile.restingHr <= 0
+      || !hasMaxHr;
+    if (usedDemoDefaults) saveLocalAthleteProfile(demoProfile);
+    const options = vo2maxOptions(settings);
     for (const activity of demos) {
+      if (activity.sport === 'running') {
+        activity.stats.vo2max = activityVo2max(
+          activity,
+          maxHrAt(demoProfile, activity.date),
+          options,
+        );
+      } else if (activity.sport === 'cycling') {
+        applyCyclingSummaryVo2max(activity, demoProfile);
+      }
       activity.summary = buildActivitySummary(activity);
       activity.detailLoaded = true;
     }
     addActivities(demos);
-    toast(`Loaded ${demos.length} demo activities`, 'success');
+    toast(
+      `Loaded ${demos.length} demo activities`
+        + (usedDemoDefaults ? ' · demo athlete: 75 kg, rest 52, max 180' : ''),
+      'success',
+    );
   } catch (error) {
     console.error(error);
     toast(`Could not build the demo: ${error.message}`, 'error');

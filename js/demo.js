@@ -1,4 +1,4 @@
-// Synthetic three-effort demo on one of the embedded race routes.
+// Synthetic three-effort demo across every embedded race route.
 
 import { normalizeActivity } from './model.js';
 import { DEMO_ROUTES } from './demo-route.js';
@@ -215,9 +215,11 @@ function buildActivity(route, spec, index) {
 }
 
 export function makeDemoActivities({ routeKey } = {}) {
-  const route = routeKey
-    ? ROUTES.find((item) => item.key === routeKey)
-    : ROUTES[Math.floor(Math.random() * ROUTES.length)];
-  if (!route) throw new Error(`Unknown demo route: ${routeKey}`);
-  return specsFor(route).map((spec, index) => buildActivity(route, spec, index));
+  const routes = routeKey
+    ? ROUTES.filter((item) => item.key === routeKey)
+    : ROUTES;
+  if (!routes.length) throw new Error(`Unknown demo route: ${routeKey}`);
+  return routes.flatMap((route) => specsFor(route).map(
+    (spec, index) => buildActivity(route, spec, index),
+  ));
 }

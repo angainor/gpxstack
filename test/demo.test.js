@@ -24,3 +24,13 @@ test('demo: embeds and selects run and bike routes', () => {
   assert.ok(bike.every((activity) => !isRunLike(activity.sport)));
   assert.ok(bike.every((activity) => activity.stats.distance > 150000));
 });
+
+test('demo: loads every embedded route', () => {
+  const all = makeDemoActivities();
+  assert.equal(all.length, 12);
+  assert.equal(new Set(all.map((activity) => activity.sourceKey)).size, 12);
+  assert.deepEqual(
+    [...new Set(all.map((activity) => activity.name.split(' · ')[0]))].sort(),
+    ['Celtman Bike', 'Celtman Run', 'HimalayanXtri', 'Norseman Bike'],
+  );
+});

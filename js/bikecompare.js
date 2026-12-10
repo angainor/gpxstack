@@ -698,7 +698,27 @@ dd { margin:2px 0 0; font-size:13px; font-weight:600; font-variant-numeric:tabul
 }
 ${focusPlotCss(colors)}
 footer { margin-top:22px; color:${colors.muted}; font-size:10px; }
-@media (max-width:720px) { .wrap { padding:20px 14px; } .athletes { grid-template-columns:1fr; } }
+@media (max-width:720px) {
+  .wrap { padding:20px 14px; }
+  .athletes { grid-template-columns:1fr; }
+  .interval-table-area { width:100%; max-width:100%; }
+  .interval-controls { width:100%; align-items:stretch; }
+  .filter-group { width:100%; min-width:0; }
+  .column-filters, .interval-filters {
+    display:flex;
+    flex-wrap:wrap;
+    width:100%;
+    max-width:100%;
+    grid-auto-flow:initial;
+    grid-auto-columns:initial;
+    grid-template-columns:none;
+  }
+  .interval-controls .column-filter, .interval-controls .type-filter {
+    width:auto;
+    max-width:100%;
+    flex:0 1 auto;
+  }
+}
 </style></head>
 <body><div class="wrap">
 <header><p class="eyebrow">GPXstack · ${rideCount === 1 ? 'Bike view' : 'Bike comparison'}</p>

@@ -1310,6 +1310,35 @@ button {
   margin-left: auto;
 }
 
+.compare-fab {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .compare-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 1000;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: calc(100vw - 32px);
+    padding: 12px 18px;
+    border-radius: 999px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+    font-size: 14px;
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .compare-fab[hidden] {
+    display: none;
+  }
+}
+
 .swim-table {
   width: 100%;
   min-width: 760px;
@@ -2889,6 +2918,9 @@ body.is-activity-editor-open {
               </div>
             </div>
           </div>
+          <button id="compare-fab" class="btn compare-fab" type="button" hidden>
+            <span id="compare-fab-label">Compare selected</span>
+          </button>
           <div class="table-scroll">
             <table class="stats-table">
               <thead id="stats-columns">
@@ -17420,6 +17452,8 @@ const els = {
   compareStroke: document.querySelector('#compare-stroke'),
   clearCompare: document.querySelector('#clear-compare'),
   compareSelected: document.querySelector('#compare-selected'),
+  compareFab: document.querySelector('#compare-fab'),
+  compareFabLabel: document.querySelector('#compare-fab-label'),
   metricToggles: document.querySelector('#metric-toggles'),
   xTime: document.querySelector('#x-time'),
   xDistance: document.querySelector('#x-distance'),
@@ -18381,6 +18415,16 @@ function syncCompareButton() {
     els.compareSelection.textContent = selected.length
       ? `${selected.length} selected · 1–4 activities`
       : 'Select 1–4 activities';
+  }
+  if (els.compareFab) {
+    els.compareFab.hidden = !mode || selected.length === 0;
+    if (els.compareFabLabel) {
+      els.compareFabLabel.textContent = els.compareSelected?.textContent || 'Compare selected';
+    }
+    els.compareFab.setAttribute(
+      'aria-label',
+      els.compareFabLabel?.textContent || 'Compare selected',
+    );
   }
   if (els.clearCompare) {
     els.clearCompare.hidden = selected.length === 0;
@@ -20907,6 +20951,7 @@ function bindEvents() {
   }
 
   els.compareSelected.addEventListener('click', openSelectedCompare);
+  els.compareFab?.addEventListener('click', openSelectedCompare);
   els.clearCompare?.addEventListener('click', () => {
     if (!state.compareSelection.size) return;
     state.compareSelection.clear();

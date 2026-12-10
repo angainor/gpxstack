@@ -1295,11 +1295,19 @@ button {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-left: auto;
+  margin-left: 0;
 }
 
 .compare-actions .btn {
   margin-left: 0;
+}
+
+.compare-tail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .swim-table {
@@ -2856,24 +2864,29 @@ body.is-activity-editor-open {
             </div>
           </div>
           <div id="compare-bar" class="swim-pair-bar compare-bar">
-            <div class="baseline-inline">
-              <label class="setting-label" for="baseline">Baseline for deltas</label>
-              <select id="baseline" class="select"></select>
-            </div>
-            <label id="compare-stroke-wrap" class="setting-label" for="compare-stroke" hidden>Stroke</label>
-            <select id="compare-stroke" class="select" hidden>
-              <option value="0">Freestyle</option>
-              <option value="1">Backstroke</option>
-              <option value="2">Breaststroke</option>
-              <option value="3">Butterfly</option>
-              <option value="5">Mixed</option>
-              <option value="6">IM</option>
-            </select>
             <div class="compare-actions">
               <span id="compare-selection" class="muted small">Select 1–4 activities</span>
+              <button id="clear-compare" class="btn btn-ghost btn-sm" type="button" hidden>
+                Clear selection
+              </button>
               <button id="compare-selected" class="btn btn-sm" type="button" disabled>
                 Compare selected
               </button>
+            </div>
+            <div class="compare-tail">
+              <label id="compare-stroke-wrap" class="setting-label" for="compare-stroke" hidden>Stroke</label>
+              <select id="compare-stroke" class="select" hidden>
+                <option value="0">Freestyle</option>
+                <option value="1">Backstroke</option>
+                <option value="2">Breaststroke</option>
+                <option value="3">Butterfly</option>
+                <option value="5">Mixed</option>
+                <option value="6">IM</option>
+              </select>
+              <div class="baseline-inline">
+                <label class="setting-label" for="baseline">Baseline for deltas</label>
+                <select id="baseline" class="select"></select>
+              </div>
             </div>
           </div>
           <div class="table-scroll">
@@ -16114,6 +16127,7 @@ const els = {
   compareSelection: document.querySelector('#compare-selection'),
   compareStrokeWrap: document.querySelector('#compare-stroke-wrap'),
   compareStroke: document.querySelector('#compare-stroke'),
+  clearCompare: document.querySelector('#clear-compare'),
   compareSelected: document.querySelector('#compare-selected'),
   metricToggles: document.querySelector('#metric-toggles'),
   xTime: document.querySelector('#x-time'),
@@ -17076,6 +17090,9 @@ function syncCompareButton() {
     els.compareSelection.textContent = selected.length
       ? `${selected.length} selected · 1–4 activities`
       : 'Select 1–4 activities';
+  }
+  if (els.clearCompare) {
+    els.clearCompare.hidden = selected.length === 0;
   }
   const showStroke = mode === 'swims';
   if (els.compareStrokeWrap) els.compareStrokeWrap.hidden = !showStroke;
@@ -19562,6 +19579,11 @@ function bindEvents() {
   }
 
   els.compareSelected.addEventListener('click', openSelectedCompare);
+  els.clearCompare?.addEventListener('click', () => {
+    if (!state.compareSelection.size) return;
+    state.compareSelection.clear();
+    updateStats();
+  });
   els.statsBody.addEventListener('change', (event) => {
     const input = event.target.closest('.row-compare');
     if (!input) return;

@@ -206,24 +206,29 @@
             </div>
           </div>
           <div id="compare-bar" class="swim-pair-bar compare-bar">
-            <div class="baseline-inline">
-              <label class="setting-label" for="baseline">Baseline for deltas</label>
-              <select id="baseline" class="select"></select>
-            </div>
-            <label id="compare-stroke-wrap" class="setting-label" for="compare-stroke" hidden>Stroke</label>
-            <select id="compare-stroke" class="select" hidden>
-              <option value="0">Freestyle</option>
-              <option value="1">Backstroke</option>
-              <option value="2">Breaststroke</option>
-              <option value="3">Butterfly</option>
-              <option value="5">Mixed</option>
-              <option value="6">IM</option>
-            </select>
             <div class="compare-actions">
               <span id="compare-selection" class="muted small">Select 1–4 activities</span>
+              <button id="clear-compare" class="btn btn-ghost btn-sm" type="button" hidden>
+                Clear selection
+              </button>
               <button id="compare-selected" class="btn btn-sm" type="button" disabled>
                 Compare selected
               </button>
+            </div>
+            <div class="compare-tail">
+              <label id="compare-stroke-wrap" class="setting-label" for="compare-stroke" hidden>Stroke</label>
+              <select id="compare-stroke" class="select" hidden>
+                <option value="0">Freestyle</option>
+                <option value="1">Backstroke</option>
+                <option value="2">Breaststroke</option>
+                <option value="3">Butterfly</option>
+                <option value="5">Mixed</option>
+                <option value="6">IM</option>
+              </select>
+              <div class="baseline-inline">
+                <label class="setting-label" for="baseline">Baseline for deltas</label>
+                <select id="baseline" class="select"></select>
+              </div>
             </div>
           </div>
           <div class="table-scroll">

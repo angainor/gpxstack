@@ -190,6 +190,7 @@ const els = {
   compareSelection: document.querySelector('#compare-selection'),
   compareStrokeWrap: document.querySelector('#compare-stroke-wrap'),
   compareStroke: document.querySelector('#compare-stroke'),
+  clearCompare: document.querySelector('#clear-compare'),
   compareSelected: document.querySelector('#compare-selected'),
   metricToggles: document.querySelector('#metric-toggles'),
   xTime: document.querySelector('#x-time'),
@@ -1152,6 +1153,9 @@ function syncCompareButton() {
     els.compareSelection.textContent = selected.length
       ? `${selected.length} selected · 1–4 activities`
       : 'Select 1–4 activities';
+  }
+  if (els.clearCompare) {
+    els.clearCompare.hidden = selected.length === 0;
   }
   const showStroke = mode === 'swims';
   if (els.compareStrokeWrap) els.compareStrokeWrap.hidden = !showStroke;
@@ -3638,6 +3642,11 @@ function bindEvents() {
   }
 
   els.compareSelected.addEventListener('click', openSelectedCompare);
+  els.clearCompare?.addEventListener('click', () => {
+    if (!state.compareSelection.size) return;
+    state.compareSelection.clear();
+    updateStats();
+  });
   els.statsBody.addEventListener('change', (event) => {
     const input = event.target.closest('.row-compare');
     if (!input) return;

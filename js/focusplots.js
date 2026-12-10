@@ -608,7 +608,7 @@ export function focusPlotCss(colors) {
 .plot-range input:focus { outline:1px solid ${colors.text}; outline-offset:0; }
 .plot-figure.is-range-error .plot-range input { border-color:#fb7185; }
 .plot-unit { color:${colors.muted}; font-size:10px; white-space:nowrap; }
-.plot-figure svg { display:block; width:100%; height:auto; }
+.plot-figure svg { display:block; width:100%; height:auto; touch-action:none; }
 .plot-figure.is-hidden { display:none; }
 .plot-overlay.is-hidden { display:none; }
 .plot-panel.is-overlays-off .plot-overlay { display:none; }
@@ -620,7 +620,7 @@ export function focusPlotCss(colors) {
   pointer-events:none; }
 .plot-playback-line { stroke-width:1.4; stroke-dasharray:2 3; opacity:.9;
   pointer-events:none; }
-.plot-hit { cursor:crosshair; }
+.plot-hit { cursor:crosshair; touch-action:none; }
 .selection-stats { margin-top:14px; padding-top:10px; border-top:1px solid ${colors.border}; }
 .selection-stats[hidden] { display:none; }
 .selection-stats-inner { width:max-content; max-width:100%; margin:0 auto; }
@@ -1466,24 +1466,27 @@ export function focusPlotScript() {
     document.dispatchEvent(new CustomEvent('focus-selection', { detail }));
   };
   for (const state of plotStates) {
-    state.hit.addEventListener('mousedown', (event) => {
-      if (event.button !== 0) return;
+    state.hit.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.isPrimary === false) return;
       event.preventDefault();
       const value = valueFromEvent(state, event);
-      drag = { state, startX: event.clientX };
+      if (!Number.isFinite(value)) return;
+      drag = { state, startX: event.clientX, pointerId: event.pointerId };
       selection = { mode: axisMode, start: value, end: value };
       if (statsBox) statsBox.hidden = true;
+      state.hit.setPointerCapture?.(event.pointerId);
       drawSelection();
     });
   }
-  window.addEventListener('mousemove', (event) => {
-    if (!drag) return;
+  window.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
     selection.end = valueFromEvent(drag.state, event);
     drawSelection();
   });
-  window.addEventListener('mouseup', (event) => {
-    if (!drag) return;
-    const moved = Math.abs(event.clientX - drag.startX);
+  window.addEventListener('pointerup', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const active = drag;
+    const moved = Math.abs(event.clientX - active.startX);
     if (moved < 3) {
       selection = null;
       if (statsBox) statsBox.hidden = true;
@@ -1492,7 +1495,17 @@ export function focusPlotScript() {
       const end = Math.max(selection.start, selection.end);
       if (end > start) renderSelectionStats(start, end);
     }
+    active.state.hit.releasePointerCapture?.(event.pointerId);
     drag = null;
+    drawSelection();
+    emitSelection();
+  });
+  window.addEventListener('pointercancel', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag.state.hit.releasePointerCapture?.(event.pointerId);
+    drag = null;
+    selection = null;
+    if (statsBox) statsBox.hidden = true;
     drawSelection();
     emitSelection();
   });

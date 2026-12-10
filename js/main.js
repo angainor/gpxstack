@@ -915,6 +915,13 @@ function statsSchema(activities) {
   return 'generic';
 }
 
+function vo2maxDisplayValue(activity) {
+  const stats = activity?.stats || {};
+  if (Number.isFinite(stats.vo2max)) return stats.vo2max;
+  if (Number.isFinite(stats.cyclingVo2max)) return stats.cyclingVo2max;
+  return null;
+}
+
 function statsColumns(schema, activities) {
   const hasPower = activities.some((activity) => (
     activity.channels?.power
@@ -923,6 +930,7 @@ function statsColumns(schema, activities) {
     || Number.isFinite(activity.stats?.maxPower)
   ));
   const hasRunning = activities.some((activity) => activity.sport === 'running');
+  const hasCycling = activities.some((activity) => activity.sport === 'cycling');
   const columns = ['activity', 'date', 'time', 'distance'];
 
   if (schema === 'swim') {
@@ -941,12 +949,13 @@ function statsColumns(schema, activities) {
   } else if (schema === 'bike') {
     columns.push('hr');
     if (hasPower) columns.push('power');
+    if (hasCycling) columns.push('vo2max');
     columns.push('speed', 'elevation', 'cadence');
   } else {
     columns.push('hr');
     if (hasPower) columns.push('power');
     columns.push('paceSpeed');
-    if (hasRunning) columns.push('vo2max');
+    if (hasRunning || hasCycling) columns.push('vo2max');
     columns.push('elevation', 'cadence');
   }
 
@@ -978,7 +987,7 @@ function sortValue(activity, key) {
     case 'pace':
       return paceSortValue(stats.avgSpeed);
     case 'vo2max':
-      return stats.vo2max;
+      return vo2maxDisplayValue(activity);
     case 'paceSpeed':
       if (activity.sport === 'swimming') {
         return buildSwimSummary(activity).avgPace;
@@ -1326,7 +1335,7 @@ function updateStats() {
           return `<td>${escapeHtml(paceSpeedValue(stats.avgSpeed, activity.sport))}${deltaCell(stats.avgSpeed, base.avgSpeed, isBaseline)}</td>`;
         }
         case 'vo2max':
-          return `<td>${decimal(stats.vo2max)}</td>`;
+          return `<td>${decimal(vo2maxDisplayValue(activity))}</td>`;
         case 'elevation':
           return `<td>${escapeHtml(fmtElevationValue(stats.elevationGain))}${deltaCell(stats.elevationGain, base.elevationGain, isBaseline)}</td>`;
         case 'cadence': {

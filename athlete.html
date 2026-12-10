@@ -339,6 +339,19 @@
         }
       }
 
+      function shareProfile(profile) {
+        try {
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage({
+              type: 'gpxstack-athlete-profile',
+              profile,
+            }, '*');
+          }
+        } catch {
+          // A standalone athlete page has no app to hand the profile to.
+        }
+      }
+
       async function loadProfile() {
         let serverProfile = null;
         let server = false;
@@ -367,6 +380,7 @@
         } else {
           els.note.textContent = 'Saved in this browser.';
         }
+        shareProfile(profile);
         return { profile, server };
       }
 
@@ -413,6 +427,7 @@
 
         renderProfile(profile);
         setStatus('Profile saved.');
+        shareProfile(profile);
       }
 
       els.addMaxHr.addEventListener('click', () => {

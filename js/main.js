@@ -4,7 +4,7 @@ import { parseFileBuffer } from './parse.js';
 import { normalizeActivity, isRunLike } from './model.js';
 import { activityMetadataFromIndex, applyIndexNames } from './metadata.js';
 import { makeDemoActivities } from './demo.js';
-import { loadAthleteProfile, maxHrAt } from './athlete-profile.js';
+import { loadAthleteProfile, maxHrAt, saveLocalAthleteProfile } from './athlete-profile.js';
 import { activityVo2max } from './vo2max.js';
 import { cyclingVo2maxFromAverages, cyclingVo2maxWindows, estimateCyclingVo2max } from './cycling-vo2max.js';
 import { buildVo2maxTrend } from './vo2max-trend.js';
@@ -1920,6 +1920,7 @@ function activityEditorFields() {
     distance: document.querySelector('#activity-editor-distance'),
     recorded: document.querySelector('#activity-editor-recorded'),
     clear: document.querySelector('#activity-editor-clear'),
+    storageNote: document.querySelector('#activity-editor-storage-note'),
     status: document.querySelector('#activity-editor-status'),
   };
 }
@@ -1958,6 +1959,11 @@ function openActivityEditor(activity) {
     ? `Recorded distance: ${editorKm(recorded)} km. Restore this value to remove a distance correction.`
     : 'No recorded distance.';
   fields.clear.hidden = !activityOverride(activity);
+  if (fields.storageNote) {
+    fields.storageNote.textContent = location.protocol === 'file:'
+      ? 'Saved in this browser.'
+      : 'Saved in data/activity-overrides.json on the local server.';
+  }
   setActivityEditorStatus('');
   fields.modal.hidden = false;
   document.body.classList.add('is-activity-editor-open');
@@ -2025,10 +2031,6 @@ async function saveActivityEditor(event) {
     setActivityEditorStatus('This activity has no file name to key an override by.', true);
     return;
   }
-  if (location.protocol === 'file:') {
-    setActivityEditorStatus('Saving overrides needs the local GPXstack server.', true);
-    return;
-  }
   const recorded = Number.isFinite(activity.originalDistance)
     ? activity.originalDistance
     : activity.stats?.distance;
@@ -2053,10 +2055,6 @@ async function saveActivityEditor(event) {
 async function clearActivityEditorOverride() {
   const activity = editingActivity;
   if (!activity || !activity.sourceName) return;
-  if (location.protocol === 'file:') {
-    setActivityEditorStatus('Saving overrides needs the local GPXstack server.', true);
-    return;
-  }
   const entries = { ...getActivityOverrides() };
   delete entries[activity.sourceName];
   await persistActivityEditorEntries(activity, entries, 'Activity override cleared.');
@@ -2125,6 +2123,21 @@ async function applyAllActivityOverrides() {
     }
   }
 }
+
+async function syncSharedAthleteProfile(profile) {
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return;
+  saveLocalAthleteProfile(profile);
+  await applyAllActivityOverrides();
+  refresh({ resetChart: true });
+  toast('Athlete profile synced; VO2max recalculated.', 'success');
+}
+
+window.addEventListener('message', (event) => {
+  if (event?.data?.type !== 'gpxstack-athlete-profile') return;
+  syncSharedAthleteProfile(event.data.profile).catch((error) => {
+    console.warn('Could not sync athlete profile', error);
+  });
+});
 
 async function saveSettings(event) {
   event.preventDefault();
@@ -2771,6 +2784,18 @@ async function readIndexMetadata(fileList) {
   }
 }
 
+function applyIndexNamesToActivities(metadata) {
+  let changed = 0;
+  for (const activity of state.activities) {
+    const meta = metadata[activity.sourceName] || metadata[activity.sourceKey] || null;
+    if (!meta?.name || activity.name === meta.name) continue;
+    activity.name = meta.name;
+    if (activity.summary) activity.summary.name = meta.name;
+    changed += 1;
+  }
+  return changed;
+}
+
 async function handleFiles(fileList) {
   if (state.busy) {
     toast('Still loading files…', 'warn');
@@ -2778,8 +2803,19 @@ async function handleFiles(fileList) {
   }
   const allFiles = [...fileList];
   const files = allFiles.filter(isSupportedFile);
+  const metadata = await readIndexMetadata(allFiles);
   if (!files.length) {
-    toast('Supported formats: .fit, .tcx, .gpx and original .zip exports', 'error');
+    if (Object.keys(metadata).length) {
+      const changed = applyIndexNamesToActivities(metadata);
+      if (changed) {
+        refresh({ resetChart: true });
+        toast(`Updated ${changed} activity name${changed === 1 ? '' : 's'} from index.json.`, 'success');
+      } else {
+        toast('index.json loaded; no matching activities are open.', 'info');
+      }
+    } else {
+      toast('Supported formats: .fit, .tcx, .gpx and original .zip exports', 'error');
+    }
     return;
   }
 
@@ -2791,7 +2827,6 @@ async function handleFiles(fileList) {
     setProgress(`Preparing ${files.length} file(s)…`);
     // Let the browser paint the busy state before the first parse.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const metadata = await readIndexMetadata(allFiles);
     const athleteProfile = await loadAthleteProfile();
     const { settings } = await loadSettings();
     await loadActivityOverrides();

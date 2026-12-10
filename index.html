@@ -363,7 +363,7 @@
     </div>
   </div>
 
-  <input type="file" id="file-input" accept=".fit,.tcx,.gpx,.zip" multiple hidden>
+  <input type="file" id="file-input" accept=".fit,.tcx,.gpx,.zip,.json" multiple hidden>
   <input type="file" id="folder-input" webkitdirectory multiple hidden>
 
   <div id="workouts-modal" class="modal" hidden>
@@ -498,7 +498,7 @@
           <button class="btn btn-primary" type="submit">Save override</button>
         </div>
         <p id="activity-editor-status" class="editor-status" role="status"></p>
-        <p class="muted small">Saved in data/activity-overrides.json on the local server.</p>
+        <p id="activity-editor-storage-note" class="muted small">Saved in data/activity-overrides.json on the local server.</p>
       </form>
     </section>
   </div>

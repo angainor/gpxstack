@@ -149,15 +149,15 @@ hover a run for its VO2max and the current average.
 ### Basic app — no server
 
 Open `overlay.html` in a browser (double-click it). Activities load from local
-files, and the Workouts panel, Athlete page and Settings dialog use browser
-storage. No Python or install is required.
+files, and the Workouts panel, Athlete page, Settings dialog and activity
+overrides use browser storage. No Python or install is required.
 
 The browser cannot reopen a folder by path, so each session starts with the
 file picker. Server-backed conveniences are unavailable:
 
 - saved comparisons, including their cached activity summaries and files
-- automatic distance/VO2max corrections from
-  `data/activity-overrides.json`
+- automatic corrections from the shared `data/activity-overrides.json`; the
+  activity editor saves overrides in this browser
 - loading files on demand; all selected activities are parsed into memory
 
 ### Full app (Linux)

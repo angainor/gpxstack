@@ -1,9 +1,30 @@
 let overrides = {};
 let loading = null;
+const LOCAL_STORAGE_KEY = 'overlay-activity-overrides-v1';
+
+function isFileMode() {
+  return typeof location !== 'undefined' && location.protocol === 'file:';
+}
+
+function readLocalOverrides() {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (!raw) return {};
+    const payload = JSON.parse(raw);
+    return payload?.activities && typeof payload.activities === 'object'
+      ? payload.activities : {};
+  } catch {
+    return {};
+  }
+}
 
 export async function loadActivityOverrides() {
   if (loading) return loading;
   loading = (async () => {
+    if (isFileMode()) {
+      overrides = readLocalOverrides();
+      return overrides;
+    }
     try {
       const response = await fetch(
         new URL('data/activity-overrides.json', document.baseURI),
@@ -67,6 +88,15 @@ export function clearActivityOverride(activity) {
 }
 
 export async function persistActivityOverrides(activities) {
+  if (isFileMode()) {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ activities }));
+    } catch {
+      throw new Error('Could not save overrides in this browser');
+    }
+    overrides = activities;
+    return overrides;
+  }
   const response = await fetch(
     new URL('api/activity-overrides', document.baseURI),
     {

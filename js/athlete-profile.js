@@ -52,6 +52,14 @@ function readLocalProfile() {
   }
 }
 
+export function saveLocalAthleteProfile(profile) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    // File-mode storage can be unavailable; the caller still has the profile.
+  }
+}
+
 async function readServerProfile() {
   if (typeof location === 'undefined'
     || (location.protocol !== 'http:' && location.protocol !== 'https:')) {

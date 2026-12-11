@@ -484,6 +484,8 @@ class WorkoutApiTest(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(saved["settings"]["vo2max"]["correctionFactor"], 1.25)
+        self.assertEqual(saved["settings"]["vo2max"]["positiveElevation"], 2)
+        self.assertEqual(saved["settings"]["vo2max"]["negativeElevation"], -1)
         self.assertTrue(serve.SETTINGS_FILE.exists())
 
     def test_json_writes_require_json_content_type(self):

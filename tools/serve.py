@@ -209,8 +209,8 @@ def normalize_settings(payload: object) -> dict:
     use_elevation = vo2max.get("useElevationCorrection", True)
     if not isinstance(use_elevation, bool):
         raise ValueError("useElevationCorrection must be a boolean")
-    positive = vo2max.get("positiveElevation", 5)
-    negative = vo2max.get("negativeElevation", -4)
+    positive = vo2max.get("positiveElevation", 2)
+    negative = vo2max.get("negativeElevation", -1)
     factor = vo2max.get("correctionFactor", 1.0)
     for value, label, minimum, maximum in (
         (positive, "positiveElevation", -20, 20),

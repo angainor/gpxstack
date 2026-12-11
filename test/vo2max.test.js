@@ -53,6 +53,33 @@ test('activity VO2max: only running activities are calculated', () => {
   assert.equal(activityVo2max({ sport: 'cycling', stats }, 190), null);
 });
 
+test('activity VO2max uses the session timer when present', () => {
+  const stats = {
+    distance: 10000,
+    duration: 3600,
+    timerDuration: 3000,
+    avgHr: 150,
+    elevationGain: 0,
+    elevationLoss: 0,
+  };
+  const value = activityVo2max({ sport: 'running', stats }, 190);
+  const expected = effectiveVo2max({
+    distanceMeters: 10000,
+    durationSeconds: 3000,
+    avgHr: 150,
+    maxHr: 190,
+    ascentM: 0,
+    descentM: 0,
+  });
+  assert.ok(Math.abs(value - expected) < 1e-9);
+
+  const elapsedOnly = activityVo2max({
+    sport: 'running',
+    stats: { ...stats, timerDuration: null },
+  }, 190);
+  assert.ok(value > elapsedOnly);
+});
+
 test('maxHrAt interpolates between dated entries and clamps at the ends', () => {
   const profile = {
     maxHrHistory: [

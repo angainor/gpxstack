@@ -4281,6 +4281,13 @@ function elevationGainLoss(samples, windowSize = 5) {
   return { gain, loss };
 }
 
+function statsTimerDuration(stats) {
+  const timer = Number(stats?.timerDuration);
+  if (Number.isFinite(timer) && timer > 0) return timer;
+  const duration = Number(stats?.duration);
+  return Number.isFinite(duration) && duration > 0 ? duration : null;
+}
+
 /**
  * @param {Array} samples normalized samples (t, elapsed, dist, speed, ...)
  * @param {{session?: Object|null, range?: [number, number]|null}} options
@@ -4299,13 +4306,18 @@ function computeStats(samples, { session = null, range = null } = {}) {
   const first = points[0];
   const last = points[points.length - 1];
   const duration = last.elapsed - first.elapsed;
+  const timerDuration = !range && Number.isFinite(session?.timer) && session.timer > 0
+    ? session.timer
+    : duration;
 
   let distance = null;
   if (Number.isFinite(first.dist) && Number.isFinite(last.dist)) {
     distance = Math.max(0, last.dist - first.dist);
   }
 
-  const avgSpeed = duration > 0 && distance !== null ? distance / duration : null;
+  const avgSpeed = timerDuration > 0 && distance !== null
+    ? distance / timerDuration
+    : null;
   const speedValues = finiteValues(points, 'speed', { allowZero: true });
   const maxSpeed = max(speedValues);
 
@@ -4339,6 +4351,7 @@ function computeStats(samples, { session = null, range = null } = {}) {
     startTime: first.t,
     endTime: last.t,
     duration,
+    timerDuration,
     distance,
     avgSpeed,
     maxSpeed,
@@ -4356,7 +4369,7 @@ function computeStats(samples, { session = null, range = null } = {}) {
   };
 }
 
-return { normalizedPower, elevationGainLoss, computeStats };
+return { normalizedPower, elevationGainLoss, statsTimerDuration, computeStats };
 })();
 const __mod_js_model_js = (() => {
 const { computeStats } = __mod_js_stats_js;
@@ -7320,9 +7333,11 @@ async function loadAthleteProfile() {
 return { maxHrAt, saveLocalAthleteProfile, loadAthleteProfile };
 })();
 const __mod_js_vo2max_js = (() => {
+const { statsTimerDuration } = __mod_js_stats_js;
 // Effective VO2max from pace and average HR, using the Daniels-Gilbert
 // velocity estimate and Runalyze's default elevation distance correction.
 // The same function accepts segment stats for the interval calculations.
+
 
 const DEFAULT_ELEVATION_CORRECTION = Object.freeze({
   positive: 2,
@@ -7370,7 +7385,7 @@ function activityVo2max(activity, maxHr, options = {}) {
   const stats = activity.stats || {};
   return effectiveVo2max({
     distanceMeters: stats.distance,
-    durationSeconds: stats.duration,
+    durationSeconds: statsTimerDuration(stats),
     avgHr: stats.avgHr,
     maxHr,
     ascentM: stats.elevationGain,
@@ -8032,6 +8047,8 @@ async function persistSettings(settings, { server = false } = {}) {
 return { DEFAULT_SETTINGS, normalizeSettings, vo2maxOptions, loadSettings, persistSettings };
 })();
 const __mod_js_activity_overrides_js = (() => {
+const { statsTimerDuration } = __mod_js_stats_js;
+
 let overrides = {};
 let loading = null;
 const LOCAL_STORAGE_KEY = 'overlay-activity-overrides-v1';
@@ -8094,8 +8111,9 @@ function applyActivityOverride(activity) {
       activity.originalDistance = activity.stats.distance;
     }
     activity.stats.distance = rule.distanceM;
-    if (Number.isFinite(activity.stats.duration) && activity.stats.duration > 0) {
-      activity.stats.avgSpeed = rule.distanceM / activity.stats.duration;
+    const timerDuration = statsTimerDuration(activity.stats);
+    if (Number.isFinite(timerDuration) && timerDuration > 0) {
+      activity.stats.avgSpeed = rule.distanceM / timerDuration;
     }
     activity.distanceOverrideM = rule.distanceM;
   }
@@ -8109,10 +8127,11 @@ function clearActivityOverride(activity) {
     if (activity.stats
       && Object.prototype.hasOwnProperty.call(activity, 'originalDistance')) {
       activity.stats.distance = activity.originalDistance;
+      const timerDuration = statsTimerDuration(activity.stats);
       if (Number.isFinite(activity.stats.distance)
-        && Number.isFinite(activity.stats.duration)
-        && activity.stats.duration > 0) {
-        activity.stats.avgSpeed = activity.stats.distance / activity.stats.duration;
+        && Number.isFinite(timerDuration)
+        && timerDuration > 0) {
+        activity.stats.avgSpeed = activity.stats.distance / timerDuration;
       }
     }
     delete activity.distanceOverrideM;
@@ -11879,6 +11898,7 @@ return { buildRunWorkoutLaps, buildSwimWorkoutIntervals };
 const __mod_js_runcompare_js = (() => {
 const { activityDuration, buildRunLaps, buildRunRoute, RUN_INTERVAL_LABELS, RUN_INTERVAL_ORDER } = __mod_js_run_js;
 const { effectiveVo2max, runningVo2maxWindows } = __mod_js_vo2max_js;
+const { statsTimerDuration } = __mod_js_stats_js;
 const { maxHrAt } = __mod_js_athlete_profile_js;
 const { deviceLabel } = __mod_js_device_js;
 const { displayCadence, escapeHtml, fmtDate, fmtDistance, fmtDistanceValue, fmtDuration, fmtElevation, fmtPaceOrSpeed, fmtPaceValue } = __mod_js_format_js;
@@ -11886,6 +11906,7 @@ const { buildFocusPlots, focusPlotCss, focusPlotScript, intervalsWithTimes, numb
 const { DEFAULT_CADENCE_MIN, DEFAULT_HR_MIN, DEFAULT_PACE_MAX } = __mod_js_plot_axis_js;
 const { buildRunWorkoutLaps } = __mod_js_workout_intervals_js;
 // Self-contained run-comparison window for 2–4 activities.
+
 
 
 
@@ -11922,7 +11943,7 @@ function buildRunCompareHtml(activities, {
     const stats = activity.stats || {};
     const wholeVo2max = effectiveVo2max({
       distanceMeters: stats.distance,
-      durationSeconds: stats.duration,
+      durationSeconds: statsTimerDuration(stats),
       avgHr: stats.avgHr,
       maxHr,
       ascentM: stats.elevationGain,

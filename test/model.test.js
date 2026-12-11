@@ -61,6 +61,25 @@ test('stats: normalized power and elevation gain', () => {
   assert.ok(Math.abs(stats.elevationGain - 12) < 0.6);
 });
 
+test('stats: session timer drives average speed, duration stays elapsed', () => {
+  const samples = [
+    { t: T0, elapsed: 0, dist: 0 },
+    { t: T0 + 1500 * 1000, elapsed: 1500, dist: 7500 },
+    { t: T0 + 2100 * 1000, elapsed: 2100, dist: 7500 },
+    { t: T0 + 3600 * 1000, elapsed: 3600, dist: 15000 },
+  ];
+
+  const withTimer = computeStats(samples, { session: { timer: 3000 } });
+  assert.equal(withTimer.duration, 3600);
+  assert.equal(withTimer.timerDuration, 3000);
+  assert.equal(withTimer.avgSpeed, 5);
+
+  const withoutTimer = computeStats(samples);
+  assert.equal(withoutTimer.duration, 3600);
+  assert.equal(withoutTimer.timerDuration, 3600);
+  assert.ok(Math.abs(withoutTimer.avgSpeed - 15000 / 3600) < 1e-9);
+});
+
 test('format: durations, paces and deltas', () => {
   assert.equal(fmtDuration(3661), '1:01:01');
   assert.equal(fmtDuration(62), '1:02');

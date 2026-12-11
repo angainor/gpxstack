@@ -2,6 +2,8 @@
 // velocity estimate and Runalyze's default elevation distance correction.
 // The same function accepts segment stats for the interval calculations.
 
+import { statsTimerDuration } from './stats.js';
+
 export const DEFAULT_ELEVATION_CORRECTION = Object.freeze({
   positive: 2,
   negative: -1,
@@ -48,7 +50,7 @@ export function activityVo2max(activity, maxHr, options = {}) {
   const stats = activity.stats || {};
   return effectiveVo2max({
     distanceMeters: stats.distance,
-    durationSeconds: stats.duration,
+    durationSeconds: statsTimerDuration(stats),
     avgHr: stats.avgHr,
     maxHr,
     ascentM: stats.elevationGain,

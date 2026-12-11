@@ -1,3 +1,5 @@
+import { statsTimerDuration } from './stats.js';
+
 let overrides = {};
 let loading = null;
 const LOCAL_STORAGE_KEY = 'overlay-activity-overrides-v1';
@@ -60,8 +62,9 @@ export function applyActivityOverride(activity) {
       activity.originalDistance = activity.stats.distance;
     }
     activity.stats.distance = rule.distanceM;
-    if (Number.isFinite(activity.stats.duration) && activity.stats.duration > 0) {
-      activity.stats.avgSpeed = rule.distanceM / activity.stats.duration;
+    const timerDuration = statsTimerDuration(activity.stats);
+    if (Number.isFinite(timerDuration) && timerDuration > 0) {
+      activity.stats.avgSpeed = rule.distanceM / timerDuration;
     }
     activity.distanceOverrideM = rule.distanceM;
   }
@@ -75,10 +78,11 @@ export function clearActivityOverride(activity) {
     if (activity.stats
       && Object.prototype.hasOwnProperty.call(activity, 'originalDistance')) {
       activity.stats.distance = activity.originalDistance;
+      const timerDuration = statsTimerDuration(activity.stats);
       if (Number.isFinite(activity.stats.distance)
-        && Number.isFinite(activity.stats.duration)
-        && activity.stats.duration > 0) {
-        activity.stats.avgSpeed = activity.stats.distance / activity.stats.duration;
+        && Number.isFinite(timerDuration)
+        && timerDuration > 0) {
+        activity.stats.avgSpeed = activity.stats.distance / timerDuration;
       }
     }
     delete activity.distanceOverrideM;

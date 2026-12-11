@@ -130,6 +130,13 @@ export function elevationGainLoss(samples, windowSize = 5) {
   return { gain, loss };
 }
 
+export function statsTimerDuration(stats) {
+  const timer = Number(stats?.timerDuration);
+  if (Number.isFinite(timer) && timer > 0) return timer;
+  const duration = Number(stats?.duration);
+  return Number.isFinite(duration) && duration > 0 ? duration : null;
+}
+
 /**
  * @param {Array} samples normalized samples (t, elapsed, dist, speed, ...)
  * @param {{session?: Object|null, range?: [number, number]|null}} options
@@ -148,13 +155,18 @@ export function computeStats(samples, { session = null, range = null } = {}) {
   const first = points[0];
   const last = points[points.length - 1];
   const duration = last.elapsed - first.elapsed;
+  const timerDuration = !range && Number.isFinite(session?.timer) && session.timer > 0
+    ? session.timer
+    : duration;
 
   let distance = null;
   if (Number.isFinite(first.dist) && Number.isFinite(last.dist)) {
     distance = Math.max(0, last.dist - first.dist);
   }
 
-  const avgSpeed = duration > 0 && distance !== null ? distance / duration : null;
+  const avgSpeed = timerDuration > 0 && distance !== null
+    ? distance / timerDuration
+    : null;
   const speedValues = finiteValues(points, 'speed', { allowZero: true });
   const maxSpeed = max(speedValues);
 
@@ -188,6 +200,7 @@ export function computeStats(samples, { session = null, range = null } = {}) {
     startTime: first.t,
     endTime: last.t,
     duration,
+    timerDuration,
     distance,
     avgSpeed,
     maxSpeed,

@@ -8,6 +8,7 @@ import {
   RUN_INTERVAL_ORDER,
 } from './run.js';
 import { effectiveVo2max, runningVo2maxWindows } from './vo2max.js';
+import { statsTimerDuration } from './stats.js';
 import { maxHrAt } from './athlete-profile.js';
 import { deviceLabel } from './device.js';
 import {
@@ -63,7 +64,7 @@ export function buildRunCompareHtml(activities, {
     const stats = activity.stats || {};
     const wholeVo2max = effectiveVo2max({
       distanceMeters: stats.distance,
-      durationSeconds: stats.duration,
+      durationSeconds: statsTimerDuration(stats),
       avgHr: stats.avgHr,
       maxHr,
       ascentM: stats.elevationGain,

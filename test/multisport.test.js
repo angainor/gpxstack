@@ -62,12 +62,17 @@ test('multisport: sessions become one segment per leg with their laps', () => {
   assert.equal(activity.stats.avgPower, 210);
   assert.equal(activity.stats.elevationGain, 808);
   assert.equal(activity.stats.elevationLoss, 742);
+  const expectedHr = (
+    140 * 95 + 131 * 20 + 150 * 195 + 133 * 15 + 160 * 160
+  ) / (95 + 20 + 195 + 15 + 160);
+  assert.ok(Math.abs(activity.stats.avgHr - expectedHr) < 1e-9);
 
   const [swim, t1, bike, t2, run] = activity.segments;
   assert.equal(swim.sport, 'swimming');
   assert.equal(swim.isTransition, false);
   assert.equal(swim.timer, 95);
   assert.equal(swim.distance, 1500);
+  assert.equal(swim.stats.avgHr, 140);
   assert.equal(swim.laps.length, 1);
 
   assert.equal(t1.sport, 'transition');

@@ -80,6 +80,20 @@ test('stats: session timer drives average speed, duration stays elapsed', () => 
   assert.ok(Math.abs(withoutTimer.avgSpeed - 15000 / 3600) < 1e-9);
 });
 
+test('stats: average HR prefers the session value, else weights samples by time', () => {
+  const samples = [
+    { t: T0, elapsed: 0, hr: 100 },
+    { t: T0 + 10000, elapsed: 10, hr: 100 },
+    { t: T0 + 20000, elapsed: 20, hr: 160 },
+    { t: T0 + 60000, elapsed: 60, hr: 160 },
+  ];
+  const weighted = computeStats(samples);
+  assert.ok(Math.abs(weighted.avgHr - 145) < 1e-9);
+
+  const sessionHr = computeStats(samples, { session: { avgHr: 142 } });
+  assert.equal(sessionHr.avgHr, 142);
+});
+
 test('format: durations, paces and deltas', () => {
   assert.equal(fmtDuration(3661), '1:01:01');
   assert.equal(fmtDuration(62), '1:02');

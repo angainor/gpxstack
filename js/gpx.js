@@ -10,6 +10,17 @@ function extensionValue(container, names) {
   return node ? numberOf(node) : null;
 }
 
+export function normalizeGpxTime(text) {
+  const trimmed = text.trim();
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  const hasTime = /\d{2}:\d{2}/.test(trimmed);
+  return hasTime && !hasZone ? `${trimmed}Z` : trimmed;
+}
+
+function parseGpxTime(text) {
+  return Date.parse(normalizeGpxTime(text));
+}
+
 /**
  * @param {string} text
  * @param {string} fileName
@@ -22,7 +33,7 @@ export function parseGpx(text, fileName = 'activity.gpx') {
   const samples = [];
   for (const point of points) {
     const timeText = textOf(child(point, 'time'));
-    const t = timeText ? Date.parse(timeText) : NaN;
+    const t = timeText ? parseGpxTime(timeText) : NaN;
     if (!Number.isFinite(t)) continue;
 
     const sample = { t };

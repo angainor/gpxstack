@@ -891,7 +891,7 @@ ${mapScript}
     const expected = Math.exp(((hr / maxHr) - 1.00466) / 0.68725);
     if (!(expected > 0)) return null;
     const speedAt100 = speed / expected;
-    const value = -4.6 + 0.182253 * speedAt100 + 0.000104 * speedAt100 ** 2;
+    const value = -4.6 + 0.182258 * speedAt100 + 0.000104 * speedAt100 ** 2;
     return Number.isFinite(value) ? Math.max(0, value) * factor : null;
   };
   const setSummary = (run, metric, text) => {

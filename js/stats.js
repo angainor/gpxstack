@@ -130,6 +130,31 @@ export function elevationGainLoss(samples, windowSize = 5) {
   return { gain, loss };
 }
 
+function timeWeightedMean(points, key, { positive = false } = {}) {
+  const values = [];
+  for (const point of points) {
+    const value = point[key];
+    const elapsed = point.elapsed;
+    if (!Number.isFinite(value) || !Number.isFinite(elapsed)) continue;
+    if (positive && value <= 0) continue;
+    values.push({ elapsed, value });
+  }
+  if (!values.length) return null;
+  if (values.length === 1) return values[0].value;
+
+  let weighted = 0;
+  let total = 0;
+  for (let index = 1; index < values.length; index += 1) {
+    const span = values[index].elapsed - values[index - 1].elapsed;
+    if (span <= 0) continue;
+    weighted += ((values[index].value + values[index - 1].value) / 2) * span;
+    total += span;
+  }
+  return total > 0
+    ? weighted / total
+    : mean(values.map((entry) => entry.value));
+}
+
 export function statsTimerDuration(stats) {
   const timer = Number(stats?.timerDuration);
   if (Number.isFinite(timer) && timer > 0) return timer;
@@ -171,7 +196,9 @@ export function computeStats(samples, { session = null, range = null } = {}) {
   const maxSpeed = max(speedValues);
 
   const hrValues = finiteValues(points, 'hr', { positive: true });
-  const avgHr = mean(hrValues);
+  const avgHr = !range && Number.isFinite(session?.avgHr) && session.avgHr > 0
+    ? session.avgHr
+    : timeWeightedMean(points, 'hr', { positive: true });
   const maxHr = max(hrValues);
 
   const powerValues = finiteValues(points, 'power', { allowZero: true });

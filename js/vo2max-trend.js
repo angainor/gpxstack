@@ -10,7 +10,7 @@ function weightedMean(points, day, windowDays) {
   let sum = 0;
   let weight = 0;
   for (const point of points) {
-    if (point.day < day - windowDays || point.day > day) continue;
+    if (point.day <= day - windowDays || point.day > day) continue;
     const w = point.weight;
     sum += point.value * w;
     weight += w;

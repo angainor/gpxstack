@@ -5,6 +5,14 @@
 
 const FIT_EPOCH_OFFSET = 631065600; // 1989-12-31T00:00:00Z -> Unix epoch, seconds
 
+let utf8Decoder = null;
+
+export function decodeFitString(bytes) {
+  utf8Decoder ??= new TextDecoder('utf-8');
+  const end = bytes.indexOf(0);
+  return utf8Decoder.decode(end === -1 ? bytes : bytes.subarray(0, end));
+}
+
 // Garmin FIT CRC-16, nibble table and algorithm.
 const CRC_TABLE = new Uint16Array([
   0x0000, 0xcc01, 0xd801, 0x1400, 0xf001, 0x3c00, 0x2800, 0xe401,
@@ -78,12 +86,12 @@ function readField(view, offset, field, littleEndian) {
   if (!base) return undefined;
 
   if (base.kind === 'string') {
-    let value = '';
-    for (let i = 0; i < field.size; i += 1) {
-      const code = view.getUint8(offset + i);
-      if (code === 0) break;
-      value += String.fromCharCode(code);
-    }
+    const bytes = new Uint8Array(
+      view.buffer,
+      view.byteOffset + offset,
+      field.size,
+    );
+    const value = decodeFitString(bytes);
     return value || undefined;
   }
 

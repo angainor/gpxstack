@@ -58,6 +58,17 @@ test('VO2max trend: a cycling series uses cyclingVo2max', () => {
   assert.ok(Math.abs(rolling.value - (40 * 600 + 50 * 300) / 900) < 1e-9);
 });
 
+test('VO2max trend: the window covers 30 days including today', () => {
+  const data = buildVo2maxTrend([
+    activity('2025-12-12', 10, 600),
+    activity('2025-12-13', 20, 600),
+    activity('2026-01-11', 30, 600),
+  ]);
+  const day = Date.UTC(2026, 0, 11) / DAY_MS;
+  const rolling = data.rolling.find((point) => point.day === day);
+  assert.equal(rolling.value, 25);
+});
+
 test('VO2max trend: empty input produces no points', () => {
   const data = buildVo2maxTrend([]);
   assert.equal(data.points.length, 0);

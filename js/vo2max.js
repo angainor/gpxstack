@@ -39,7 +39,7 @@ export function effectiveVo2max({
   if (!Number.isFinite(expectedFraction) || expectedFraction <= 0) return null;
 
   const speedAt100 = speed / expectedFraction;
-  const value = -4.6 + 0.182253 * speedAt100 + 0.000104 * speedAt100 ** 2;
+  const value = -4.6 + 0.182258 * speedAt100 + 0.000104 * speedAt100 ** 2;
   if (!Number.isFinite(value)) return null;
   const factor = Number.isFinite(correctionFactor) ? correctionFactor : 1;
   return Math.max(0, value) * factor;

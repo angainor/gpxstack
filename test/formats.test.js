@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { parseFileBuffer } from '../js/parse.js';
 import { normalizeActivity } from '../js/model.js';
+import { parseGpx, normalizeGpxTime } from '../js/gpx.js';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
@@ -57,6 +58,20 @@ test('GPX: extension channels and GPS distance fallback', async () => {
   assert.ok(activity.stats.avgSpeed > 7 && activity.stats.avgSpeed < 8);
   assert.ok(activity.stats.elevationGain > 50);
   assert.ok(activity.channels.hr && activity.channels.power && activity.channels.temp);
+});
+
+test('GPX: a timestamp without a zone is normalized to UTC', () => {
+  assert.equal(normalizeGpxTime('2026-01-01T10:00:00'), '2026-01-01T10:00:00Z');
+  assert.equal(normalizeGpxTime('2026-01-01T10:00:00.000'), '2026-01-01T10:00:00.000Z');
+  assert.equal(normalizeGpxTime('2026-01-01T10:00:00Z'), '2026-01-01T10:00:00Z');
+  assert.equal(normalizeGpxTime('2026-01-01T10:00:00+02:00'), '2026-01-01T10:00:00+02:00');
+
+  const xml = `<?xml version="1.0"?><gpx><trk><trkseg>
+    <trkpt lat="59.9" lon="10.7"><time>2026-01-01T10:00:00</time></trkpt>
+    <trkpt lat="59.9001" lon="10.7001"><time>2026-01-01T10:00:10</time></trkpt>
+  </trkseg></trk></gpx>`;
+  const parsed = parseGpx(xml);
+  assert.equal(parsed.samples[0].t, Date.UTC(2026, 0, 1, 10, 0, 0));
 });
 
 test('parse dispatcher rejects unsupported data', async () => {

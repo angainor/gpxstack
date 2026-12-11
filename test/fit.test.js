@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { parseFit } from '../js/fit.js';
+import { parseFit, decodeFitString } from '../js/fit.js';
 import { parseFileBuffer } from '../js/parse.js';
 import { runIntervalType } from '../js/run.js';
 
@@ -62,6 +62,11 @@ test('FIT: session totals decode with scales applied', async () => {
   assert.equal(parsed.fileId.product, 1234);
   assert.equal(parsed.fileId.manufacturer, 1);
   assert.equal(parsed.fileId.serial, 987654321);
+});
+
+test('FIT: string fields decode as UTF-8', () => {
+  const bytes = new Uint8Array([0x4c, 0xc3, 0xb8, 0x70, 0x00, 0x41]);
+  assert.equal(decodeFitString(bytes), 'Løp');
 });
 
 test('FIT: structured workout lap intensity comes from workout steps', async () => {

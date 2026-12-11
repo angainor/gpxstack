@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 import { effectiveVo2max, activityVo2max, runningVo2maxWindows } from '../js/vo2max.js';
 import { maxHrAt } from '../js/athlete-profile.js';
@@ -12,7 +15,34 @@ test('effective VO2max: Daniels-Gilbert pace/HR model', () => {
     maxHr: 190,
   });
   assert.ok(Number.isFinite(value));
-  assert.ok(Math.abs(value - 42.347575) < 1e-6);
+  assert.ok(Math.abs(value - 42.348714935035574) < 1e-6);
+});
+
+test('effective VO2max: published Daniels-Gilbert coefficients', () => {
+  const hrFraction = 150 / 190;
+  const expectedFraction = Math.exp((hrFraction - 1.00466) / 0.68725);
+  const speedAt100 = (60 * 10000 / 3600) / expectedFraction;
+  const expected = -4.6 + 0.182258 * speedAt100 + 0.000104 * speedAt100 ** 2;
+  const value = effectiveVo2max({
+    distanceMeters: 10000,
+    durationSeconds: 3600,
+    avgHr: 150,
+    maxHr: 190,
+  });
+  assert.ok(Math.abs(value - expected) < 1e-9);
+});
+
+test('effective VO2max: the three embedded formulas stay identical', async () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const formula = '-4.6 + 0.182258 * speedAt100 + 0.000104 * speedAt100 ** 2';
+  for (const file of ['js/vo2max.js', 'js/focusplots.js', 'js/runcompare.js']) {
+    const source = await readFile(path.join(root, file), 'utf8');
+    assert.equal(
+      source.split(formula).length - 1,
+      1,
+      `${file} carries the shared formula once`,
+    );
+  }
 });
 
 test('effective VO2max: default ascent correction increases the estimate', () => {

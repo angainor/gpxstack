@@ -431,6 +431,18 @@ export function normalizeActivity(parsed, options = {}) {
       activity.stats.normalizedPower = powerSegment.stats.normalizedPower;
     }
   }
+  // The parent's picked session is its first leg; weight every leg by its timer.
+  const hrSegments = activity.segments.filter((segment) => (
+    Number.isFinite(segment.stats?.avgHr)
+    && Number.isFinite(segment.timer)
+    && segment.timer > 0
+  ));
+  const hrTimer = hrSegments.reduce((total, segment) => total + segment.timer, 0);
+  if (activity.stats && hrTimer > 0) {
+    activity.stats.avgHr = hrSegments.reduce(
+      (total, segment) => total + segment.stats.avgHr * segment.timer, 0,
+    ) / hrTimer;
+  }
   const sessionAscent = activity.segments
     .map((segment) => segment.session?.ascent)
     .filter(Number.isFinite);

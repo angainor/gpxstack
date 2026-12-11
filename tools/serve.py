@@ -464,9 +464,58 @@ def list_comparisons() -> list[dict]:
     return sorted(items, key=lambda item: (item["savedAt"], item["name"]), reverse=True)
 
 
+class UnsupportedMediaType(ValueError):
+    """Raised when a write endpoint receives a non-JSON content type."""
+
+
 class WorkoutHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def parse_request(self) -> bool:
+        if not super().parse_request():
+            return False
+        if not self.host_allowed():
+            self.send_error(403, "Forbidden host")
+            return False
+        return True
+
+    def host_allowed(self) -> bool:
+        host = self.headers.get("Host", "").strip().lower()
+        if not host:
+            return True
+        port = self.server.server_address[1]
+        return host in {
+            "127.0.0.1",
+            "localhost",
+            f"127.0.0.1:{port}",
+            f"localhost:{port}",
+        }
+
+    def origin_allowed(self) -> bool:
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True
+        port = self.server.server_address[1]
+        return origin.rstrip("/") in {
+            f"http://127.0.0.1:{port}",
+            f"http://localhost:{port}",
+        }
+
+    def static_path_blocked(self, path: str) -> bool:
+        request_path = unquote(urlparse(path).path)
+        segments = [segment for segment in request_path.split("/") if segment]
+        return (
+            "env" in segments
+            or any(segment.startswith(".") for segment in segments)
+            or bool(segments and segments[-1] == "garmin_tokens.json")
+        )
+
+    def send_head(self):
+        if self.static_path_blocked(self.path):
+            self.send_error(404)
+            return None
+        return super().send_head()
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
@@ -484,6 +533,9 @@ class WorkoutHandler(SimpleHTTPRequestHandler):
         return urlparse(self.path).path.rstrip("/") or "/"
 
     def read_body(self) -> object:
+        content_type = self.headers.get("Content-Type", "")
+        if content_type.split(";", 1)[0].strip().lower() != "application/json":
+            raise UnsupportedMediaType("Content-Type must be application/json")
         length = int(self.headers.get("Content-Length", "0"))
         if length <= 0 or length > MAX_BODY:
             raise ValueError("Request body is missing or too large")
@@ -554,6 +606,9 @@ class WorkoutHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if not self.origin_allowed():
+            self.send_json(403, {"error": "Cross-origin request rejected"})
+            return
         path = self.api_path()
         try:
             if path == "/api/activity-cache/lookup":
@@ -585,6 +640,9 @@ class WorkoutHandler(SimpleHTTPRequestHandler):
                 self.send_json(200, {"files": results})
                 return
             if path == "/api/activity-cache":
+                content_type = self.headers.get("Content-Type", "")
+                if content_type.split(";", 1)[0].strip().lower() != "application/octet-stream":
+                    raise UnsupportedMediaType("Content-Type must be application/octet-stream")
                 length = int(self.headers.get("Content-Length", "0"))
                 if length <= 0 or length > MAX_ACTIVITY_FILE:
                     raise ValueError("Activity file is missing or too large")
@@ -667,12 +725,17 @@ class WorkoutHandler(SimpleHTTPRequestHandler):
                 }})
                 return
             self.send_json(404, {"error": "Unknown API endpoint"})
+        except UnsupportedMediaType as exc:
+            self.send_json(415, {"error": str(exc)})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
         except OSError as exc:
             self.send_json(500, {"error": f"Could not save local data: {exc}"})
 
     def do_DELETE(self):
+        if not self.origin_allowed():
+            self.send_json(403, {"error": "Cross-origin request rejected"})
+            return
         path = self.api_path()
         if path.startswith("/api/workouts/"):
             prefix = "/api/workouts/"

@@ -15,18 +15,24 @@ class WorkoutApiTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        self.old_root = serve.ROOT
         self.old_workouts = serve.WORKOUTS
         self.old_attachments = serve.ATTACHMENTS
         self.old_comparisons = serve.COMPARISONS
         self.old_activity_cache = serve.ACTIVITY_CACHE
         self.old_activities = serve.ACTIVITIES
         self.old_overrides = serve.OVERRIDES_FILE
+        self.old_profile_file = serve.PROFILE_FILE
+        self.old_settings_file = serve.SETTINGS_FILE
+        serve.ROOT = Path(self.temp.name)
         serve.WORKOUTS = Path(self.temp.name) / "workouts"
         serve.ATTACHMENTS = serve.WORKOUTS / "attachments.json"
         serve.COMPARISONS = Path(self.temp.name) / "comparisons"
         serve.ACTIVITY_CACHE = Path(self.temp.name) / "activity-cache"
         serve.ACTIVITIES = Path(self.temp.name) / "activities"
         serve.OVERRIDES_FILE = Path(self.temp.name) / "activity-overrides.json"
+        serve.PROFILE_FILE = Path(self.temp.name) / "profile" / "athlete.json"
+        serve.SETTINGS_FILE = Path(self.temp.name) / "profile" / "settings.json"
         serve.WORKOUTS.mkdir(parents=True, exist_ok=True)
         serve.ACTIVITIES.mkdir(parents=True, exist_ok=True)
         self.addCleanup(self.restore_paths)
@@ -38,25 +44,31 @@ class WorkoutApiTest(unittest.TestCase):
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
 
     def restore_paths(self):
+        serve.ROOT = self.old_root
         serve.WORKOUTS = self.old_workouts
         serve.ATTACHMENTS = self.old_attachments
         serve.COMPARISONS = self.old_comparisons
         serve.ACTIVITY_CACHE = self.old_activity_cache
         serve.ACTIVITIES = self.old_activities
         serve.OVERRIDES_FILE = self.old_overrides
+        serve.PROFILE_FILE = self.old_profile_file
+        serve.SETTINGS_FILE = self.old_settings_file
 
     def stop_server(self):
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=2)
 
-    def request(self, method, path, payload=None):
+    def request(self, method, path, payload=None, headers=None):
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        request_headers = {"Content-Type": "application/json"}
+        if headers:
+            request_headers.update(headers)
         request = Request(
             self.base + path,
             data=data,
             method=method,
-            headers={"Content-Type": "application/json"},
+            headers=request_headers,
         )
         with urlopen(request, timeout=5) as response:
             return response.status, json.loads(response.read())
@@ -358,7 +370,10 @@ class WorkoutApiTest(unittest.TestCase):
         with self.assertRaises(HTTPError) as context:
             self.request_raw(
                 "POST", "/api/activity-cache", b"nope",
-                {"X-File-Name": "ride.txt"},
+                {
+                    "Content-Type": "application/octet-stream",
+                    "X-File-Name": "ride.txt",
+                },
             )
         self.assertEqual(context.exception.code, 400)
 
@@ -410,6 +425,111 @@ class WorkoutApiTest(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         self.assertEqual(cleared["activities"], {})
+
+    def test_static_server_refuses_env_and_dotfiles(self):
+        token = serve.ROOT / "env" / "garmin_tokens.json"
+        token.parent.mkdir(parents=True, exist_ok=True)
+        token.write_text("secret", encoding="utf-8")
+        git_config = serve.ROOT / ".git" / "config"
+        git_config.parent.mkdir(parents=True, exist_ok=True)
+        git_config.write_text("[core]", encoding="utf-8")
+        (serve.ROOT / "index.html").write_text("ok", encoding="utf-8")
+        activity = serve.ROOT / "data" / "activities" / "run.fit"
+        activity.parent.mkdir(parents=True, exist_ok=True)
+        activity.write_bytes(b"fit")
+
+        for path in (
+            "/env/garmin_tokens.json",
+            "/env/",
+            "/env%2Fgarmin_tokens.json",
+            "/.git/config",
+        ):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as context:
+                self.request_raw("GET", path)
+            self.assertEqual(context.exception.code, 404)
+
+        with self.assertRaises(HTTPError) as context:
+            self.request_raw("HEAD", "/env/garmin_tokens.json")
+        self.assertEqual(context.exception.code, 404)
+
+        status, body = self.request_raw("GET", "/index.html")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"ok")
+        status, body = self.request_raw("GET", "/data/activities/run.fit")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"fit")
+
+    def test_foreign_host_header_is_rejected(self):
+        with self.assertRaises(HTTPError) as context:
+            self.request_raw(
+                "GET", "/api/workouts", headers={"Host": "evil.example"},
+            )
+        self.assertEqual(context.exception.code, 403)
+
+    def test_cross_origin_write_is_rejected(self):
+        with self.assertRaises(HTTPError) as context:
+            self.request(
+                "POST", "/api/settings",
+                {"vo2max": {"correctionFactor": 1.25}},
+                headers={"Origin": "http://evil.example"},
+            )
+        self.assertEqual(context.exception.code, 403)
+        self.assertFalse(serve.SETTINGS_FILE.exists())
+
+    def test_same_origin_write_is_allowed(self):
+        status, saved = self.request(
+            "POST", "/api/settings",
+            {"vo2max": {"correctionFactor": 1.25}},
+            headers={"Origin": self.base},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(saved["settings"]["vo2max"]["correctionFactor"], 1.25)
+        self.assertTrue(serve.SETTINGS_FILE.exists())
+
+    def test_json_writes_require_json_content_type(self):
+        body = json.dumps({"vo2max": {}}).encode("utf-8")
+        with self.assertRaises(HTTPError) as context:
+            self.request_raw(
+                "POST", "/api/settings", body,
+                {"Content-Type": "text/plain"},
+            )
+        self.assertEqual(context.exception.code, 415)
+
+    def test_activity_upload_requires_octet_stream(self):
+        with self.assertRaises(HTTPError) as context:
+            self.request_raw(
+                "POST", "/api/activity-cache", b"fit",
+                {"Content-Type": "application/json", "X-File-Name": "run.fit"},
+            )
+        self.assertEqual(context.exception.code, 415)
+
+    def test_cross_origin_upload_is_rejected(self):
+        with self.assertRaises(HTTPError) as context:
+            self.request_raw(
+                "POST", "/api/activity-cache", b"fit",
+                {
+                    "Content-Type": "application/octet-stream",
+                    "X-File-Name": "run.fit",
+                    "Origin": "http://evil.example",
+                },
+            )
+        self.assertEqual(context.exception.code, 403)
+
+    def test_cross_origin_delete_is_rejected(self):
+        self.request("POST", "/api/workouts", {
+            "name": "Cross origin delete",
+            "intervals": [{"type": "warmup", "duration": 60}],
+        })
+        target = serve.WORKOUTS / "cross-origin-delete.json"
+        self.assertTrue(target.exists())
+
+        with self.assertRaises(HTTPError) as context:
+            self.request(
+                "DELETE", "/api/workouts/cross-origin-delete",
+                headers={"Origin": "http://evil.example"},
+            )
+        self.assertEqual(context.exception.code, 403)
+        self.assertTrue(target.exists())
 
 
 if __name__ == "__main__":
